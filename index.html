@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Draft Ledger</title><style>
+*{box-sizing:border-box}body{margin:0;background:#101827;color:#e5edf8;font:16px/1.5 system-ui,sans-serif}main{max-width:980px;margin:36px auto;padding:24px}header{border-bottom:1px solid #33445e;padding-bottom:18px}h1{font-size:38px;margin:0}small{color:#8fbbd6}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;margin:22px 0}section,article{background:#19263a;border:1px solid #344763;border-radius:12px;padding:18px}label{display:block;font-weight:600;margin:8px 0}select,button{font:inherit;border:1px solid #526985;border-radius:7px;padding:9px;background:#23344b;color:#fff}select{width:100%}select[multiple]{min-height:180px}button{background:#65d4ce;color:#102334;font-weight:700;cursor:pointer}article{margin:10px 0}p{margin:4px 0;color:#b9c9dd}.score{color:#65d4ce;font-size:23px;font-weight:700}#error{color:#ffada5}footer{margin-top:24px;color:#94a9c1}
+</style></head><body><main><header><small>COACHING WORKSPACE / SYNTHETIC DATA</small><h1>Draft Ledger</h1><p>Compare lane options across an illustrative fearless-style draft series. All analysis stays in your browser.</p></header>
+<div class="grid"><section><label for="history">Excluded: used in earlier games</label><select multiple id="history"></select></section><section><label for="picks">Current picks</label><select multiple id="picks"></select></section><section><label for="bans">Current bans</label><select multiple id="bans"></select></section></div>
+<label for="lane">Lane to evaluate</label><select id="lane"><option>top</option><option>jungle</option><option>mid</option><option>bot</option><option>support</option></select>
+<div class="grid"><section><label for="pressure">Pressure weight</label><input id="pressure" type="number" min="0" max="100" value="40"></section><section><label for="teamfight">Teamfight weight</label><input id="teamfight" type="number" min="0" max="100" value="40"></section><section><label for="flex">Flexibility weight</label><input id="flex" type="number" min="0" max="100" value="20"></section></div>
+<p>Ctrl/Cmd-click to select multiple champions. Only the sample pool is represented.</p><p><button id="run">Analyze available picks</button></p><p id="error" role="alert"></p><div id="results" aria-live="polite"></div>
+<footer>Independent prototype by Luxe DigitalNest. Synthetic ratings, not live match data. Scores are advisory. Not affiliated with Riot Games, GRID or Cloud9.</footer></main>
+<script>
+"use strict";
+const CHAMPIONS = {"Garen": {"lane": "top", "pressure": 8, "teamfight": 5, "flex": 7}, "Ornn": {"lane": "top", "pressure": 6, "teamfight": 9, "flex": 5}, "Shen": {"lane": "top", "pressure": 5, "teamfight": 8, "flex": 8}, "Vi": {"lane": "jungle", "pressure": 6, "teamfight": 9, "flex": 4}, "Sejuani": {"lane": "jungle", "pressure": 9, "teamfight": 5, "flex": 6}, "Maokai": {"lane": "jungle", "pressure": 7, "teamfight": 8, "flex": 6}, "Ahri": {"lane": "mid", "pressure": 9, "teamfight": 6, "flex": 6}, "Orianna": {"lane": "mid", "pressure": 5, "teamfight": 9, "flex": 8}, "Syndra": {"lane": "mid", "pressure": 8, "teamfight": 7, "flex": 4}, "Jinx": {"lane": "bot", "pressure": 7, "teamfight": 8, "flex": 3}, "Ashe": {"lane": "bot", "pressure": 8, "teamfight": 6, "flex": 5}, "Ezreal": {"lane": "bot", "pressure": 7, "teamfight": 7, "flex": 7}, "Nami": {"lane": "support", "pressure": 5, "teamfight": 8, "flex": 8}, "Leona": {"lane": "support", "pressure": 7, "teamfight": 7, "flex": 7}, "Braum": {"lane": "support", "pressure": 6, "teamfight": 8, "flex": 5}};
+const KEYS = ["pressure","teamfight","flex"];
+const WEIGHTS = {pressure:.4,teamfight:.4,flex:.2};
+const own = (o,k) => Object.prototype.hasOwnProperty.call(o,k);
+// Compensated sum for the short, positive weighted-score calculation.
+function sum(values) {
+  let total=0, correction=0;
+  for (const x of values) {
+    const next=total+x;
+    correction += Math.abs(total)>=Math.abs(x) ? (total-next)+x : (x-next)+total;
+    total=next;
+  }
+  return total+correction;
+}
+// toFixed rounds the binary64 value; exact decimal half ties use half-even.
+function roundScore(n) {
+  if (n % .25 === .125 && Math.floor(n*100)%2===0) return Math.floor(n*100)/100;
+  return Number(n.toFixed(2));
+}
+function analyze(history,picks,bans,lane,weights=null) {
+  if(!Object.values(CHAMPIONS).some(v=>v.lane===lane)) throw Error("Unknown lane");
+  for(const group of [history,picks,bans]) {
+    if(!Array.isArray(group)||group.some(n=>typeof n!=="string"||!own(CHAMPIONS,n))) throw Error("Expected lists of known champions");
+    if(new Set(group).size!==group.length) throw Error("Duplicate champion in a list");
+  }
+  if(picks.some(n=>history.includes(n)||bans.includes(n))) throw Error("Current pick is unavailable");
+  if(weights===null) weights=WEIGHTS;
+  if(typeof weights!=="object"||weights===null||Array.isArray(weights)||Object.keys(weights).length!==3||KEYS.some(k=>!own(weights,k))) throw Error("Expected pressure, teamfight and flex weights");
+  const values=Object.values(weights), total=sum(values);
+  if(values.some(v=>typeof v!=="number"||!Number.isFinite(v)||v<0||v>100)||!total) throw Error("Weights must be 0\u2013100 with a positive total");
+  const unavailable=new Set([...history,...picks,...bans]);
+  return Object.entries(CHAMPIONS)
+    .filter(([name,stats])=>!unavailable.has(name)&&stats.lane===lane)
+    .map(([name,stats])=>({name,score:roundScore(sum(Object.entries(weights).map(([k,w])=>stats[k]*w))/total),
+      metrics:Object.fromEntries(KEYS.map(k=>[k,stats[k]]))}))
+    .sort((a,b)=>b.score-a.score||(a.name<b.name?-1:a.name>b.name?1:0));
+}
+window.DraftLedger=Object.freeze({analyze});
+const el=id=>document.getElementById(id);
+function run(){
+  try{
+    el("error").textContent="";
+    const weights=Object.fromEntries(KEYS.map(k=>[k,el(k).value.trim()===""?NaN:Number(el(k).value)]));
+    const groups=["history","picks","bans"].map(k=>Array.from(el(k).selectedOptions,o=>o.value));
+    const list=analyze(...groups,el("lane").value,weights);
+    el("results").replaceChildren();
+    if(!list.length){el("results").textContent="No available candidates for this lane.";return;}
+    for(const item of list){
+      const a=document.createElement("article"),h=document.createElement("strong"),p=document.createElement("p");
+      h.className="score";
+      h.textContent=item.name+" | "+item.score;
+      p.textContent=Object.entries(item.metrics).map(([k,v])=>k+" "+v+"/10").join(" | ");
+      a.append(h,p);el("results").append(a);
+    }
+  }catch(e){el("results").replaceChildren();el("error").textContent=e.message;}
+}
+for(const k of ["history","picks","bans"]){
+  for(const [name,stats] of Object.entries(CHAMPIONS)){
+    const o=document.createElement("option");o.value=name;o.textContent=name+" | "+stats.lane;el(k).append(o);
+  }
+}
+el("run").onclick=run;run();
+</script></body></html>

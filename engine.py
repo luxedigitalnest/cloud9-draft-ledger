@@ -1,0 +1,47 @@
+"""Pure, deterministic draft analysis using user-supplied coaching data."""
+
+CHAMPIONS = {
+    'Garen': {'lane': 'top', 'pressure': 8, 'teamfight': 5, 'flex': 7},
+    'Ornn': {'lane': 'top', 'pressure': 6, 'teamfight': 9, 'flex': 5},
+    'Shen': {'lane': 'top', 'pressure': 5, 'teamfight': 8, 'flex': 8},
+    'Vi': {'lane': 'jungle', 'pressure': 6, 'teamfight': 9, 'flex': 4},
+    'Sejuani': {'lane': 'jungle', 'pressure': 9, 'teamfight': 5, 'flex': 6},
+    'Maokai': {'lane': 'jungle', 'pressure': 7, 'teamfight': 8, 'flex': 6},
+    'Ahri': {'lane': 'mid', 'pressure': 9, 'teamfight': 6, 'flex': 6},
+    'Orianna': {'lane': 'mid', 'pressure': 5, 'teamfight': 9, 'flex': 8},
+    'Syndra': {'lane': 'mid', 'pressure': 8, 'teamfight': 7, 'flex': 4},
+    'Jinx': {'lane': 'bot', 'pressure': 7, 'teamfight': 8, 'flex': 3},
+    'Ashe': {'lane': 'bot', 'pressure': 8, 'teamfight': 6, 'flex': 5},
+    'Ezreal': {'lane': 'bot', 'pressure': 7, 'teamfight': 7, 'flex': 7},
+    'Nami': {'lane': 'support', 'pressure': 5, 'teamfight': 8, 'flex': 8},
+    'Leona': {'lane': 'support', 'pressure': 7, 'teamfight': 7, 'flex': 7},
+    'Braum': {'lane': 'support', 'pressure': 6, 'teamfight': 8, 'flex': 5},
+}
+WEIGHTS = {'pressure': .4, 'teamfight': .4, 'flex': .2}
+
+
+def analyze(history, picks, bans, lane, weights=None):
+    """History contains champions used by our team in previous games."""
+    if lane not in {v['lane'] for v in CHAMPIONS.values()}:
+        raise ValueError('Unknown lane')
+    for group in (history, picks, bans):
+        if not isinstance(group, list) or any(not isinstance(n, str) or n not in CHAMPIONS for n in group):
+            raise ValueError('Expected lists of known champions')
+        if len(set(group)) != len(group):
+            raise ValueError('Duplicate champion in a list')
+    if set(picks) & (set(history) | set(bans)):
+        raise ValueError('Current pick is unavailable')
+    weights = WEIGHTS if weights is None else weights
+    if not isinstance(weights, dict) or set(weights) != set(WEIGHTS):
+        raise ValueError('Expected pressure, teamfight and flex weights')
+    if any(type(v) not in (int, float) or not 0 <= v <= 100 for v in weights.values()) or not sum(weights.values()):
+        raise ValueError('Weights must be 0–100 with a positive total')
+    total = sum(weights.values())
+    unavailable = set(history) | set(picks) | set(bans)
+    results = []
+    for name, stats in CHAMPIONS.items():
+        if name in unavailable or stats['lane'] != lane:
+            continue
+        score = round(sum(stats[k] * w for k, w in weights.items()) / total, 2)
+        results.append({'name': name, 'score': score, 'metrics': {k: stats[k] for k in WEIGHTS}})
+    return sorted(results, key=lambda x: (-x['score'], x['name']))
