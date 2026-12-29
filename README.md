@@ -23,3 +23,17 @@ Browser parity and interaction checks: install Playwright separately if unavaila
 Original software code: copyright 2026 Luxe DigitalNest, MIT license. League of Legends, its champion names and associated trademarks remain their respective owners' property. References are nominative only; no logo, official images, external assets or third-party game dataset is bundled. Not endorsed by or affiliated with Riot Games, GRID or Cloud9. No paid or live service is used.
 
 Release candidate only. No public deployment or hackathon submission is represented here.
+
+## Series evidence (development candidate)
+
+Select optional initial-game picks, choose current picks and bans, then use **Complete game & advance**. The ledger records each completed game, refreshes the current game number, and explains each unavailable champion by prior game, current pick, or current ban. Current bans reset on advancement; prior picks cannot repeat. **Reset series** clears this local session. No data leaves the page. These rules model an illustrative series, not the full tournament rulebook.
+
+Run `python -m unittest test_engine test_series -v` to test scoring, game transitions, invalid inputs, exclusion reasons and JavaScript/Python parity (Node.js required for parity). Browser UI verification is separate.
+
+## Draft snapshot and validation
+
+The **Download draft snapshot** button exports the current analysis as JSON with explicit `synthetic` data labeling, completed games, current picks and bans, lane, weights, candidate scores and exclusion reasons. No data leaves the browser. The snapshot is recomputed from the current input and invalid drafts cannot export or advance the series. Use this evidence to review coaching assumptions, not as an official match record or win prediction.
+
+### Development and verification
+
+A series-development candidate was first tested against its 15 existing tests. Further Chrome QA caught a state mutation when weights were invalid. A regression test reproduced the bug, then passed after validation-before-advance was implemented. The snapshot handler and UI control were implemented in the installed PyCharm 2026.3.2 editor on Dec 29, 2026. The IDE terminal ran all 18 tests successfully, including fresh export parity and invalid export prevention. The independent Python/JavaScript run also matched all 500 seeded decimal-weight combinations across the five roles. No live match data, affiliation, third-party images, paid subscription, or production API is claimed.

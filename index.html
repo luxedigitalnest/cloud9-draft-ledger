@@ -1,12 +1,13 @@
+
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Draft Ledger</title><style>
 *{box-sizing:border-box}body{margin:0;background:#101827;color:#e5edf8;font:16px/1.5 system-ui,sans-serif}main{max-width:980px;margin:36px auto;padding:24px}header{border-bottom:1px solid #33445e;padding-bottom:18px}h1{font-size:38px;margin:0}small{color:#8fbbd6}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;margin:22px 0}section,article{background:#19263a;border:1px solid #344763;border-radius:12px;padding:18px}label{display:block;font-weight:600;margin:8px 0}select,button{font:inherit;border:1px solid #526985;border-radius:7px;padding:9px;background:#23344b;color:#fff}select{width:100%}select[multiple]{min-height:180px}button{background:#65d4ce;color:#102334;font-weight:700;cursor:pointer}article{margin:10px 0}p{margin:4px 0;color:#b9c9dd}.score{color:#65d4ce;font-size:23px;font-weight:700}#error{color:#ffada5}footer{margin-top:24px;color:#94a9c1}
 </style></head><body><main><header><small>COACHING WORKSPACE / SYNTHETIC DATA</small><h1>Draft Ledger</h1><p>Compare lane options across an illustrative fearless-style draft series. All analysis stays in your browser.</p></header>
-<div class="grid"><section><label for="history">Excluded: used in earlier games</label><select multiple id="history"></select></section><section><label for="picks">Current picks</label><select multiple id="picks"></select></section><section><label for="bans">Current bans</label><select multiple id="bans"></select></section></div>
+<div class="grid"><section><label for="history">Optional initial game: previous picks</label><select multiple id="history"></select></section><section><label for="picks">Current picks</label><select multiple id="picks"></select></section><section><label for="bans">Current bans</label><select multiple id="bans"></select></section></div>
 <label for="lane">Lane to evaluate</label><select id="lane"><option>top</option><option>jungle</option><option>mid</option><option>bot</option><option>support</option></select>
 <div class="grid"><section><label for="pressure">Pressure weight</label><input id="pressure" type="number" min="0" max="100" value="40"></section><section><label for="teamfight">Teamfight weight</label><input id="teamfight" type="number" min="0" max="100" value="40"></section><section><label for="flex">Flexibility weight</label><input id="flex" type="number" min="0" max="100" value="20"></section></div>
-<p>Ctrl/Cmd-click to select multiple champions. Only the sample pool is represented.</p><p><button id="run">Analyze available picks</button></p><p id="error" role="alert"></p><div id="results" aria-live="polite"></div>
+<section aria-labelledby="series-title"><h2 id="series-title">Series ledger</h2><p id="game-number"></p><p id="series-games"></p><p><button id="advance" type="button">Complete game &amp; advance</button> <button id="reset-series" type="button">Reset series</button></p><p>Completed picks carry into the next game. Current bans do not.</p><h3>Exclusion evidence</h3><ul id="exclusions"></ul></section><p>Ctrl/Cmd-click to select multiple champions. Only the sample pool is represented.</p><p><button id="run">Analyze available picks</button> <button id="export" type="button">Download draft snapshot</button></p><p id="error" role="alert"></p><div id="results" aria-live="polite"></div>
 <footer>Independent prototype by Luxe DigitalNest. Synthetic ratings, not live match data. Scores are advisory. Not affiliated with Riot Games, GRID or Cloud9.</footer></main>
 <script>
 "use strict";
@@ -47,14 +48,54 @@ function analyze(history,picks,bans,lane,weights=null) {
       metrics:Object.fromEntries(KEYS.map(k=>[k,stats[k]]))}))
     .sort((a,b)=>b.score-a.score||(a.name<b.name?-1:a.name>b.name?1:0));
 }
-window.DraftLedger=Object.freeze({analyze});
+function seriesHistory(games) {
+  if(!Array.isArray(games)) throw Error("Expected list of earlier games");
+  const history=[];
+  for(const game of games) {
+    if(!Array.isArray(game)||!game.length) throw Error("Each completed game needs at least one pick");
+    if(game.some(n=>typeof n!=="string"||!own(CHAMPIONS,n))) throw Error("Expected lists of known champions");
+    if(new Set(game).size!==game.length||game.some(n=>history.includes(n))) throw Error("A prior champion cannot repeat in the series");
+    history.push(...game);
+  }
+  return history;
+}
+function analyzeSeries(games,picks,bans,lane,weights=null) {
+  const candidates=analyze(seriesHistory(games),picks,bans,lane,weights);
+  const excluded=[];
+  for(const name of Object.keys(CHAMPIONS).sort()){
+    const reasons=[];
+    games.forEach((game,index)=>{if(game.includes(name)) reasons.push(`Used in game ${index+1}`);});
+    if(picks.includes(name)) reasons.push("Current pick");
+    if(bans.includes(name)) reasons.push("Current ban");
+    if(reasons.length) excluded.push({name,reasons});
+  }
+  return {game:games.length+1,candidates,excluded};
+}
+function advanceSeries(games,picks,bans){
+  analyze(seriesHistory(games),picks,bans,"top");
+  if(!picks.length) throw Error("Select at least one current pick before completing a game");
+  return [...games.map(game=>[...game]),[...picks]];
+}
+window.DraftLedger=Object.freeze({analyze,analyzeSeries,advanceSeries});
 const el=id=>document.getElementById(id);
+let committed=[];
+const selected=k=>Array.from(el(k).selectedOptions,o=>o.value);
+const gamesNow=()=>{const initial=selected("history");return [...(initial.length?[initial]:[]),...committed];};
+function clearSelection(k){for(const option of el(k).options) option.selected=false;}
+function showSeries(result,games){
+  el("game-number").textContent=`Game ${result.game}`;
+  el("series-games").textContent=games.map((game,i)=>`Game ${i+1}: ${game.join(", ")}`).join(" | ")||"No completed games yet.";
+  el("exclusions").replaceChildren();
+  for(const row of result.excluded){const li=document.createElement("li");li.textContent=row.name+": "+row.reasons.join("; ");el("exclusions").append(li);}
+}
 function run(){
   try{
     el("error").textContent="";
     const weights=Object.fromEntries(KEYS.map(k=>[k,el(k).value.trim()===""?NaN:Number(el(k).value)]));
-    const groups=["history","picks","bans"].map(k=>Array.from(el(k).selectedOptions,o=>o.value));
-    const list=analyze(...groups,el("lane").value,weights);
+    const games=gamesNow();
+    const result=analyzeSeries(games,selected("picks"),selected("bans"),el("lane").value,weights);
+    showSeries(result,games);
+    const list=result.candidates;
     el("results").replaceChildren();
     if(!list.length){el("results").textContent="No available candidates for this lane.";return;}
     for(const item of list){
@@ -64,12 +105,36 @@ function run(){
       p.textContent=Object.entries(item.metrics).map(([k,v])=>k+" "+v+"/10").join(" | ");
       a.append(h,p);el("results").append(a);
     }
-  }catch(e){el("results").replaceChildren();el("error").textContent=e.message;}
+  }catch(e){el("results").replaceChildren();el("exclusions").replaceChildren();el("game-number").textContent="Invalid draft";el("error").textContent=e.message;}
 }
 for(const k of ["history","picks","bans"]){
   for(const [name,stats] of Object.entries(CHAMPIONS)){
     const o=document.createElement("option");o.value=name;o.textContent=name+" | "+stats.lane;el(k).append(o);
   }
 }
-el("run").onclick=run;run();
+el("run").onclick=run;
+el("export").onclick=()=>{
+  try{
+    const games=gamesNow(), picks=selected("picks"), bans=selected("bans"), lane=el("lane").value;
+    const weights=Object.fromEntries(KEYS.map(k=>[k,el(k).value.trim()===""?NaN:Number(el(k).value)]));
+    const analysis=analyzeSeries(games,picks,bans,lane,weights);
+    const payload={schema:"draft-ledger-snapshot-v1",dataKind:"synthetic",games,picks,bans,lane,weights,analysis};
+    const url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)+"\n"],{type:"application/json"}));
+    const a=document.createElement("a");a.href=url;a.download=`draft-ledger-game-${analysis.game}.json`;
+    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    run();
+  }catch(e){el("error").textContent=e.message;}
+};
+el("advance").onclick=()=>{
+  try{
+    const games=gamesNow(), picks=selected("picks"), bans=selected("bans");
+    const weights=Object.fromEntries(KEYS.map(k=>[k,el(k).value.trim()===""?NaN:Number(el(k).value)]));
+    analyzeSeries(games,picks,bans,el("lane").value,weights);
+    committed=advanceSeries(games,picks,bans);
+    clearSelection("history");clearSelection("picks");clearSelection("bans");
+    el("history").disabled=true;run();
+  }catch(e){el("error").textContent=e.message;}
+};
+el("reset-series").onclick=()=>{committed=[];el("history").disabled=false;for(const k of ["history","picks","bans"]) clearSelection(k);run();};
+run();
 </script></body></html>

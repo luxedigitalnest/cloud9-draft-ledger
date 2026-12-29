@@ -45,3 +45,44 @@ def analyze(history, picks, bans, lane, weights=None):
         score = round(sum(stats[k] * w for k, w in weights.items()) / total, 2)
         results.append({'name': name, 'score': score, 'metrics': {k: stats[k] for k in WEIGHTS}})
     return sorted(results, key=lambda x: (-x['score'], x['name']))
+
+
+def _series_history(games):
+    """Validate the illustrative rule: a pick cannot repeat in this series."""
+    if not isinstance(games, list):
+        raise ValueError('Expected list of earlier games')
+    history = []
+    for game in games:
+        if not isinstance(game, list) or not game:
+            raise ValueError('Each completed game needs at least one pick')
+        if any(not isinstance(name, str) or name not in CHAMPIONS for name in game):
+            raise ValueError('Expected lists of known champions')
+        if len(set(game)) != len(game) or set(game) & set(history):
+            raise ValueError('A prior champion cannot repeat in the series')
+        history.extend(game)
+    return history
+
+
+def analyze_series(games, picks, bans, lane, weights=None):
+    """Return rankings alongside auditable exclusion reasons, without mutation."""
+    history = _series_history(games)
+    candidates = analyze(history, picks, bans, lane, weights)
+    excluded = []
+    for name in sorted(CHAMPIONS):
+        reasons = [f'Used in game {index}' for index, game in enumerate(games, 1) if name in game]
+        if name in picks:
+            reasons.append('Current pick')
+        if name in bans:
+            reasons.append('Current ban')
+        if reasons:
+            excluded.append({'name': name, 'reasons': reasons})
+    return {'game': len(games) + 1, 'candidates': candidates, 'excluded': excluded}
+
+
+def advance_series(games, picks, bans):
+    """Commit current picks as a game; bans are local to that game."""
+    history = _series_history(games)
+    analyze(history, picks, bans, 'top')
+    if not picks:
+        raise ValueError('Select at least one current pick before completing a game')
+    return [list(game) for game in games] + [list(picks)]

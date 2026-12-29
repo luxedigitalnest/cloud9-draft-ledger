@@ -78,6 +78,80 @@ class BrowserTests(unittest.TestCase):
         self.assertFalse(any("/api/" in url for url in self.requests))
         self.assertFalse(self.errors)
 
+    def test_series_ledger_transitions(self):
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        self.page.goto((ROOT/"index.html").as_uri())
+        self.page.locator("#history").select_option(["Garen"])
+        self.page.locator("#picks").select_option(["Ornn"])
+        self.page.locator("#bans").select_option(["Shen"])
+        self.page.locator("#run").click()
+        self.assertIn("Garen: Used in game 1", self.page.locator("#exclusions").inner_text())
+        self.assertIn("Ornn: Current pick", self.page.locator("#exclusions").inner_text())
+        self.page.locator("#advance").click()
+        self.assertEqual(self.page.locator("#game-number").inner_text(), "Game 3")
+        self.assertIn("Ornn: Used in game 2", self.page.locator("#exclusions").inner_text())
+        self.assertNotIn("Current ban", self.page.locator("#exclusions").inner_text())
+        self.assertIn("Shen", self.page.locator("#results article").inner_text())
+        self.page.locator("#picks").select_option(["Garen"])
+        self.page.locator("#advance").click()
+        self.assertIn("Current pick is unavailable", self.page.locator("#error").inner_text())
+        self.assertEqual(self.page.locator("#game-number").inner_text(), "Game 3")
+        self.page.locator("#reset-series").click()
+        self.assertEqual(self.page.locator("#game-number").inner_text(), "Game 1")
+        self.assertEqual(self.page.locator("#results article").count(), 3)
+        self.assertEqual(self.page.locator("#exclusions li").count(), 0)
+        self.assertEqual(self.page.evaluate("document.documentElement.scrollWidth <= innerWidth"), True)
+        self.assertFalse(any(url.startswith("http") for url in self.requests))
+        self.assertFalse(self.errors)
+
+    def test_invalid_weights_cannot_commit_game(self):
+        self.page.goto((ROOT/"index.html").as_uri())
+        self.page.locator("#picks").select_option(["Garen"])
+        self.page.locator("#pressure").fill("")
+        self.page.locator("#advance").click()
+        self.assertIn("Weights must be", self.page.locator("#error").inner_text())
+        self.page.locator("#pressure").fill("40")
+        self.page.locator("#run").click()
+        self.assertEqual(self.page.locator("#game-number").inner_text(), "Game 1")
+        self.assertEqual(self.page.locator("#series-games").inner_text(), "No completed games yet.")
+        self.assertEqual(self.page.locator("#picks").input_value(), "Garen")
+        self.page.locator("#advance").click()
+        self.assertEqual(self.page.locator("#game-number").inner_text(), "Game 2")
+        self.assertIn("Garen", self.page.locator("#series-games").inner_text())
+
+    def test_export_fresh_series_snapshot(self):
+        from engine import analyze_series
+        import json
+        self.page.goto((ROOT/"index.html").as_uri())
+        self.page.locator("#history").select_option(["Garen"])
+        self.page.locator("#picks").select_option(["Ornn"])
+        self.page.locator("#advance").click()
+        self.page.locator("#lane").select_option("top")
+        self.page.locator("#bans").select_option(["Shen"])
+        with self.page.expect_download() as downloaded:
+            self.page.locator("#export").click()
+        payload=json.loads(downloaded.value.path().read_text(encoding="utf-8"))
+        self.assertEqual(payload["schema"], "draft-ledger-snapshot-v1")
+        self.assertEqual(payload["dataKind"], "synthetic")
+        self.assertEqual(payload["games"], [["Garen"], ["Ornn"]])
+        self.assertEqual(payload["picks"], [])
+        self.assertEqual(payload["bans"], ["Shen"])
+        self.assertEqual(payload["lane"], "top")
+        self.assertEqual(payload["analysis"], analyze_series(payload["games"], payload["picks"], payload["bans"], payload["lane"], payload["weights"]))
+        self.assertEqual(payload["analysis"]["candidates"], [])
+        self.assertFalse(any(url.startswith("http") for url in self.requests))
+        self.assertFalse(self.errors)
+
+    def test_invalid_export_does_not_download(self):
+        self.page.goto((ROOT/"index.html").as_uri())
+        downloads=[]
+        self.page.on("download", lambda download: downloads.append(download))
+        self.page.locator("#pressure").fill("")
+        self.page.locator("#export").click()
+        self.assertIn("Weights must be", self.page.locator("#error").inner_text())
+        self.page.wait_for_timeout(300)
+        self.assertEqual(downloads, [])
+
     def test_engine_parity(self):
         self.page.goto((ROOT/"index.html").as_uri())
         cases = []
