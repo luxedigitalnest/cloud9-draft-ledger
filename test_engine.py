@@ -4,21 +4,21 @@ from engine import analyze
 
 class DraftTests(unittest.TestCase):
     def test_rank(self):
-        self.assertEqual(analyze([], [], [], 'top')[0]['name'], 'Ornn')
+        self.assertEqual(analyze([], [], [], 'top')[0]['name'], 'Top B')
 
     def test_history_exclusion(self):
-        self.assertNotIn('Garen', [x['name'] for x in analyze(['Garen'], [], [], 'top')])
+        self.assertNotIn('Top A', [x['name'] for x in analyze(['Top A'], [], [], 'top')])
 
     def test_ban_exclusion(self):
-        self.assertEqual(analyze(['Garen'], [], ['Ornn', 'Shen'], 'top'), [])
+        self.assertEqual(analyze(['Top A'], [], ['Top B', 'Top C'], 'top'), [])
 
     def test_conflicting_pick(self):
         with self.assertRaises(ValueError):
-            analyze(['Garen'], ['Garen'], [], 'top')
+            analyze(['Top A'], ['Top A'], [], 'top')
 
     def test_duplicate(self):
         with self.assertRaises(ValueError):
-            analyze([], [], ['Jinx', 'Jinx'], 'bot')
+            analyze([], [], ['Bot C', 'Bot C'], 'bot')
 
     def test_unknown(self):
         with self.assertRaises(ValueError):
@@ -28,7 +28,7 @@ class DraftTests(unittest.TestCase):
 
     def test_coach_weights(self):
         result = analyze([], [], [], 'top', {'pressure': 100, 'teamfight': 0, 'flex': 0})
-        self.assertEqual(result[0]['name'], 'Garen')
+        self.assertEqual(result[0]['name'], 'Top A')
         with self.assertRaises(ValueError):
             analyze([], [], [], 'top', {'pressure': 0, 'teamfight': 0, 'flex': 0})
         with self.assertRaises(ValueError):

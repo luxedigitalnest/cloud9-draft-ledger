@@ -48,7 +48,7 @@ class BrowserTests(unittest.TestCase):
     def test_static_entry_file(self):
         self.page.goto((ROOT/"index.html").as_uri())
         self.page.locator("#results article").first.wait_for()
-        self.assertIn("Ornn", self.page.locator("#results article").first.inner_text())
+        self.assertIn("Top B", self.page.locator("#results article").first.inner_text())
         self.assertEqual(self.page.locator("#history option").count(), len(CHAMPIONS))
         self.assertFalse(any("/api/" in url for url in self.requests))
         self.assertFalse(self.errors)
@@ -56,12 +56,12 @@ class BrowserTests(unittest.TestCase):
     def test_nested_static_interactions(self):
         self.page.goto(f"http://127.0.0.1:{self.server.server_port}/draft-ledger/")
         self.page.locator("#results article").first.wait_for()
-        self.page.locator("#history").select_option(["Ornn"])
-        self.page.locator("#bans").select_option(["Shen"])
+        self.page.locator("#history").select_option(["Top B"])
+        self.page.locator("#bans").select_option(["Top C"])
         self.page.locator("#run").click()
         self.assertEqual(self.page.locator("#results article").count(), 1)
-        self.assertIn("Garen", self.page.locator("#results article").inner_text())
-        self.page.locator("#picks").select_option(["Ornn"])
+        self.assertIn("Top A", self.page.locator("#results article").inner_text())
+        self.page.locator("#picks").select_option(["Top B"])
         self.page.locator("#run").click()
         self.assertIn("Current pick is unavailable", self.page.locator("#error").inner_text())
         self.assertEqual(self.page.locator("#results article").count(), 0)
@@ -71,7 +71,7 @@ class BrowserTests(unittest.TestCase):
         self.page.locator("#teamfight").fill("0")
         self.page.locator("#flex").fill("0")
         self.page.locator("#run").click()
-        self.assertIn("Ahri", self.page.locator("#results article").first.inner_text())
+        self.assertIn("Mid A", self.page.locator("#results article").first.inner_text())
         self.page.locator("#pressure").fill("")
         self.page.locator("#run").click()
         self.assertIn("Weights must be", self.page.locator("#error").inner_text())
@@ -81,18 +81,18 @@ class BrowserTests(unittest.TestCase):
     def test_series_ledger_transitions(self):
         self.page.set_viewport_size({"width": 390, "height": 844})
         self.page.goto((ROOT/"index.html").as_uri())
-        self.page.locator("#history").select_option(["Garen"])
-        self.page.locator("#picks").select_option(["Ornn"])
-        self.page.locator("#bans").select_option(["Shen"])
+        self.page.locator("#history").select_option(["Top A"])
+        self.page.locator("#picks").select_option(["Top B"])
+        self.page.locator("#bans").select_option(["Top C"])
         self.page.locator("#run").click()
-        self.assertIn("Garen: Used in game 1", self.page.locator("#exclusions").inner_text())
-        self.assertIn("Ornn: Current pick", self.page.locator("#exclusions").inner_text())
+        self.assertIn("Top A: Used in game 1", self.page.locator("#exclusions").inner_text())
+        self.assertIn("Top B: Current pick", self.page.locator("#exclusions").inner_text())
         self.page.locator("#advance").click()
         self.assertEqual(self.page.locator("#game-number").inner_text(), "Game 3")
-        self.assertIn("Ornn: Used in game 2", self.page.locator("#exclusions").inner_text())
+        self.assertIn("Top B: Used in game 2", self.page.locator("#exclusions").inner_text())
         self.assertNotIn("Current ban", self.page.locator("#exclusions").inner_text())
-        self.assertIn("Shen", self.page.locator("#results article").inner_text())
-        self.page.locator("#picks").select_option(["Garen"])
+        self.assertIn("Top C", self.page.locator("#results article").inner_text())
+        self.page.locator("#picks").select_option(["Top A"])
         self.page.locator("#advance").click()
         self.assertIn("Current pick is unavailable", self.page.locator("#error").inner_text())
         self.assertEqual(self.page.locator("#game-number").inner_text(), "Game 3")
@@ -106,7 +106,7 @@ class BrowserTests(unittest.TestCase):
 
     def test_invalid_weights_cannot_commit_game(self):
         self.page.goto((ROOT/"index.html").as_uri())
-        self.page.locator("#picks").select_option(["Garen"])
+        self.page.locator("#picks").select_option(["Top A"])
         self.page.locator("#pressure").fill("")
         self.page.locator("#advance").click()
         self.assertIn("Weights must be", self.page.locator("#error").inner_text())
@@ -114,28 +114,28 @@ class BrowserTests(unittest.TestCase):
         self.page.locator("#run").click()
         self.assertEqual(self.page.locator("#game-number").inner_text(), "Game 1")
         self.assertEqual(self.page.locator("#series-games").inner_text(), "No completed games yet.")
-        self.assertEqual(self.page.locator("#picks").input_value(), "Garen")
+        self.assertEqual(self.page.locator("#picks").input_value(), "Top A")
         self.page.locator("#advance").click()
         self.assertEqual(self.page.locator("#game-number").inner_text(), "Game 2")
-        self.assertIn("Garen", self.page.locator("#series-games").inner_text())
+        self.assertIn("Top A", self.page.locator("#series-games").inner_text())
 
     def test_export_fresh_series_snapshot(self):
         from engine import analyze_series
         import json
         self.page.goto((ROOT/"index.html").as_uri())
-        self.page.locator("#history").select_option(["Garen"])
-        self.page.locator("#picks").select_option(["Ornn"])
+        self.page.locator("#history").select_option(["Top A"])
+        self.page.locator("#picks").select_option(["Top B"])
         self.page.locator("#advance").click()
         self.page.locator("#lane").select_option("top")
-        self.page.locator("#bans").select_option(["Shen"])
+        self.page.locator("#bans").select_option(["Top C"])
         with self.page.expect_download() as downloaded:
             self.page.locator("#export").click()
         payload=json.loads(downloaded.value.path().read_text(encoding="utf-8"))
         self.assertEqual(payload["schema"], "draft-ledger-snapshot-v1")
         self.assertEqual(payload["dataKind"], "synthetic")
-        self.assertEqual(payload["games"], [["Garen"], ["Ornn"]])
+        self.assertEqual(payload["games"], [["Top A"], ["Top B"]])
         self.assertEqual(payload["picks"], [])
-        self.assertEqual(payload["bans"], ["Shen"])
+        self.assertEqual(payload["bans"], ["Top C"])
         self.assertEqual(payload["lane"], "top")
         self.assertEqual(payload["analysis"], analyze_series(payload["games"], payload["picks"], payload["bans"], payload["lane"], payload["weights"]))
         self.assertEqual(payload["analysis"]["candidates"], [])
@@ -159,10 +159,10 @@ class BrowserTests(unittest.TestCase):
             for weights in [None, {"pressure":100,"teamfight":0,"flex":0}, {"pressure":0,"teamfight":50,"flex":50}, {"pressure":12.5,"teamfight":17.5,"flex":10}, {"pressure":4,"teamfight":3,"flex":1}]:
                 cases.append([[], [], [], lane, weights])
         cases.extend([
-            [["Garen"], [], ["Ornn","Shen"], "top", None],
-            [[], ["Ornn"], [], "top", None],
-            [["Garen"], ["Garen"], [], "top", None],
-            [[], [], ["Jinx","Jinx"], "bot", None],
+            [["Top A"], [], ["Top B","Top C"], "top", None],
+            [[], ["Top B"], [], "top", None],
+            [["Top A"], ["Top A"], [], "top", None],
+            [[], [], ["Bot C","Bot C"], "bot", None],
             [["Unknown"], [], [], "top", None],
             [[], [], [], "unknown", None],
             [[], [], [], "top", {"pressure":0,"teamfight":0,"flex":0}],

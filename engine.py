@@ -1,21 +1,21 @@
 """Pure, deterministic draft analysis using user-supplied coaching data."""
 
 CHAMPIONS = {
-    'Garen': {'lane': 'top', 'pressure': 8, 'teamfight': 5, 'flex': 7},
-    'Ornn': {'lane': 'top', 'pressure': 6, 'teamfight': 9, 'flex': 5},
-    'Shen': {'lane': 'top', 'pressure': 5, 'teamfight': 8, 'flex': 8},
-    'Vi': {'lane': 'jungle', 'pressure': 6, 'teamfight': 9, 'flex': 4},
-    'Sejuani': {'lane': 'jungle', 'pressure': 9, 'teamfight': 5, 'flex': 6},
-    'Maokai': {'lane': 'jungle', 'pressure': 7, 'teamfight': 8, 'flex': 6},
-    'Ahri': {'lane': 'mid', 'pressure': 9, 'teamfight': 6, 'flex': 6},
-    'Orianna': {'lane': 'mid', 'pressure': 5, 'teamfight': 9, 'flex': 8},
-    'Syndra': {'lane': 'mid', 'pressure': 8, 'teamfight': 7, 'flex': 4},
-    'Jinx': {'lane': 'bot', 'pressure': 7, 'teamfight': 8, 'flex': 3},
-    'Ashe': {'lane': 'bot', 'pressure': 8, 'teamfight': 6, 'flex': 5},
-    'Ezreal': {'lane': 'bot', 'pressure': 7, 'teamfight': 7, 'flex': 7},
-    'Nami': {'lane': 'support', 'pressure': 5, 'teamfight': 8, 'flex': 8},
-    'Leona': {'lane': 'support', 'pressure': 7, 'teamfight': 7, 'flex': 7},
-    'Braum': {'lane': 'support', 'pressure': 6, 'teamfight': 8, 'flex': 5},
+    'Top A': {'lane': 'top', 'pressure': 8, 'teamfight': 5, 'flex': 7},
+    'Top B': {'lane': 'top', 'pressure': 6, 'teamfight': 9, 'flex': 5},
+    'Top C': {'lane': 'top', 'pressure': 5, 'teamfight': 8, 'flex': 8},
+    'Jungle C': {'lane': 'jungle', 'pressure': 6, 'teamfight': 9, 'flex': 4},
+    'Jungle B': {'lane': 'jungle', 'pressure': 9, 'teamfight': 5, 'flex': 6},
+    'Jungle A': {'lane': 'jungle', 'pressure': 7, 'teamfight': 8, 'flex': 6},
+    'Mid A': {'lane': 'mid', 'pressure': 9, 'teamfight': 6, 'flex': 6},
+    'Mid B': {'lane': 'mid', 'pressure': 5, 'teamfight': 9, 'flex': 8},
+    'Mid C': {'lane': 'mid', 'pressure': 8, 'teamfight': 7, 'flex': 4},
+    'Bot C': {'lane': 'bot', 'pressure': 7, 'teamfight': 8, 'flex': 3},
+    'Bot A': {'lane': 'bot', 'pressure': 8, 'teamfight': 6, 'flex': 5},
+    'Bot B': {'lane': 'bot', 'pressure': 7, 'teamfight': 7, 'flex': 7},
+    'Support C': {'lane': 'support', 'pressure': 5, 'teamfight': 8, 'flex': 8},
+    'Support B': {'lane': 'support', 'pressure': 7, 'teamfight': 7, 'flex': 7},
+    'Support A': {'lane': 'support', 'pressure': 6, 'teamfight': 8, 'flex': 5},
 }
 WEIGHTS = {'pressure': .4, 'teamfight': .4, 'flex': .2}
 
